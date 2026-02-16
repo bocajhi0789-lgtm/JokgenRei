@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Joki Gold & Glory</title>
+<style>
+body{
+background:#0f0f0f;
+color:white;
+font-family:Arial;
+margin:0;
+padding:0;
+}
+header{
+background:#111;
+padding:15px;
+text-align:center;
+font-size:22px;
+color:#00ffe5;
+text-shadow:0 0 10px #00ffe5;
+}
+.card{
+background:#1a1a1a;
+margin:15px;
+padding:15px;
+border-radius:10px;
+box-shadow:0 0 15px #00ffe5;
+}
+input,select,button{
+width:100%;
+padding:10px;
+margin:5px 0;
+border:none;
+border-radius:5px;
+}
+button{
+background:#00ffe5;
+font-weight:bold;
+cursor:pointer;
+}
+button:hover{
+background:#00bfa6;
+}
+.admin{
+position:fixed;
+top:10px;
+right:10px;
+}
+.badge{
+padding:5px 10px;
+border-radius:5px;
+font-size:12px;
+}
+.wait{background:orange;}
+.ok{background:green;}
+.no{background:red;}
+</style>
+</head>
+<body>
+
+<header>JOKI GOLD & GLORY</header>
+
+<div class="admin">
+<button onclick="adminLogin()">Login Admin</button>
+</div>
+
+<div class="card">
+<h3>Order Joki</h3>
+<input id="nama" placeholder="Nama">
+<input id="nick" placeholder="Nick Game">
+<select id="mode">
+<option value="Dark Cave - 6000">Dark Cave - 6000</option>
+<option value="Inferno - 8000">Inferno - 8000</option>
+</select>
+<input type="number" id="match" placeholder="Jumlah Match">
+<input type="file" id="bukti">
+<button onclick="order()">Order Sekarang</button>
+<div id="notif"></div>
+</div>
+
+<div class="card">
+<h3>Antrian Global</h3>
+<div id="antrian"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js";
+import { getDatabase, ref, push, onValue, update } 
+from "https://www.gstatic.com/firebasejs/10.7.0/firebase-database.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyCqFO9X1b_ip0Eky5-GtkLNpCCqX7wfqns",
+authDomain: "jokgenrei-1fe9a.firebaseapp.com",
+databaseURL: "https://jokgenrei-1fe9a-default-rtdb.asia-southeast1.firebasedatabase.app",
+projectId: "jokgenrei-1fe9a",
+storageBucket: "jokgenrei-1fe9a.firebasestorage.app",
+messagingSenderId: "3203584089",
+appId: "1:3203584089:web:b0a3d1c4e301795ba56148"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+window.order = function(){
+let nama=document.getElementById("nama").value;
+let nick=document.getElementById("nick").value;
+let mode=document.getElementById("mode").value;
+let match=parseInt(document.getElementById("match").value);
+
+if(!nama||!nick||!match) return alert("Lengkapi data");
+
+let bonus=Math.floor(match/6);
+let totalMatch=match+bonus;
+
+push(ref(db,"orders"),{
+nama,
+nick,
+mode,
+match,
+bonus,
+totalMatch,
+status:"Menunggu Konfirmasi",
+waktu:new Date().toLocaleString()
+});
+
+document.getElementById("notif").innerHTML=
+"Order dikirim. Menunggu konfirmasi admin.";
+}
+
+const ordersRef=ref(db,"orders");
+
+onValue(ordersRef,(snapshot)=>{
+let data=snapshot.val();
+let html="";
+if(!data) return document.getElementById("antrian").innerHTML="Belum ada antrian";
+
+let arr=Object.entries(data);
+
+arr.forEach(([id,o],index)=>{
+html+=`
+<div class="card">
+<b>${o.nick}</b><br>
+Mode: ${o.mode}<br>
+Match: ${o.match} + Bonus ${o.bonus}<br>
+Status: 
+<span class="badge ${o.status==='Dalam Antrian'?'ok':o.status==='Ditolak'?'no':'wait'}">
+${o.status}
+</span>
+<br>
+Nomor Antrian: ${o.status==="Dalam Antrian"?index+1:"-"}
+</div>
+`;
+});
+
+document.getElementById("antrian").innerHTML=html;
+});
+
+window.adminLogin=function(){
+let pass=prompt("Masukkan Password Admin");
+if(pass==="admin123"){
+alert("Login berhasil");
+document.querySelector(".admin").innerHTML=
+"Sudah menjadi admin <button onclick='location.reload()'>Logout</button>";
+enableAdmin();
+}else{
+alert("Password salah");
+}
+}
+
+function enableAdmin(){
+onValue(ordersRef,(snapshot)=>{
+let data=snapshot.val();
+let arr=Object.entries(data||{});
+let html="";
+arr.forEach(([id,o])=>{
+html+=`
+<div class="card">
+<b>${o.nick}</b> - ${o.status}<br>
+<button onclick="konfirmasi('${id}')">Konfirmasi</button>
+<button onclick="tolak('${id}')">Tolak</button>
+</div>
+`;
+});
+document.getElementById("antrian").innerHTML=html;
+});
+}
+
+window.konfirmasi=function(id){
+update(ref(db,"orders/"+id),{
+status:"Dalam Antrian"
+});
+}
+
+window.tolak=function(id){
+update(ref(db,"orders/"+id),{
+status:"Ditolak"
+});
+}
+</script>
+
+</body>
+</html>
